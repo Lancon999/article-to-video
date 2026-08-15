@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.*
+cache/
+output/
+temp/
+logs/
+.wrangler/
+.DS_Store
+*.mp4
+*.wav
+*.mp3

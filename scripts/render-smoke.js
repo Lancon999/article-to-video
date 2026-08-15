@@ -1,0 +1,21 @@
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {getRenderJob, startRenderJob} from '../server/services/render-service.js';
+
+const sampleRate = 48_000; const seconds = 1; const samples = sampleRate * seconds;
+const wav = Buffer.alloc(44 + samples * 2);
+wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(sampleRate, 24); wav.writeUInt32LE(sampleRate * 2, 28);
+wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(samples * 2, 40);
+for (let index = 0; index < samples; index += 1) wav.writeInt16LE(Math.sin(index * 2 * Math.PI * 440 / sampleRate) * 4500, 44 + index * 2);
+const audio = `data:audio/wav;base64,${wav.toString('base64')}`;
+const root = path.resolve(import.meta.dirname, '..');
+const job = startRenderJob({root, article: {title: 'Article2Video Smoke Test', source: 'local.test'}, scenes: [{id: 'smoke', type: 'cover', headline: 'Kiểm thử render', text: 'Hình ảnh, chữ và âm thanh hoạt động.', narration: 'Kiểm thử render.', duration: 3, layout: 'minimal', audio}], audioSettings: {voiceEnabled: true, voiceVolume: .9, musicVolume: 0}, subtitleSettings: {enabled: true, style: 'modern'}, videoConfig: {width: 1080, height: 1920, fps: 30, quality: 'fast'}});
+while (!['complete', 'failed'].includes(getRenderJob(job.id)?.status)) await new Promise((resolve) => setTimeout(resolve, 500));
+const result = getRenderJob(job.id); if (result.status !== 'complete') throw new Error(result.error || 'Render smoke test thất bại.');
+const ffprobe = path.join(root, 'node_modules', '@remotion', 'compositor-win32-x64-msvc', 'ffprobe.exe');
+const output = path.join(root, 'output', result.filename);
+const probe = await new Promise((resolve, reject) => { let stdout = ''; const child = spawn(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name', '-of', 'json', output]); child.stdout.on('data', (value) => { stdout += value; }); child.on('error', reject); child.on('exit', (code) => code === 0 ? resolve(JSON.parse(stdout)) : reject(new Error(`ffprobe exit ${code}`))); });
+const types = new Set(probe.streams.map((stream) => stream.codec_type));
+if (!types.has('video') || !types.has('audio')) throw new Error('Smoke MP4 thiếu video hoặc audio stream.');
+console.log(JSON.stringify({output, size: result.size, streams: probe.streams}, null, 2));

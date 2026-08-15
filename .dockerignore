@@ -1,0 +1,15 @@
+.git
+.agents
+.codex
+.wrangler
+node_modules
+dist
+cache
+output
+projects
+temp
+logs
+models
+*.mp4
+npm-debug.log*
+README*.md
