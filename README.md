@@ -63,6 +63,17 @@ Trên Windows, local Containers của Wrangler cần chạy trong WSL theo giớ
 
 Disk Cloudflare Container là tạm thời. Bản deploy đầu giữ JSON/media/output trên filesystem để tương thích đầy đủ và cho tải MP4 ngay sau render. Boundary `server/services/storage/project-storage.js` đã tách storage driver để chuyển metadata sang D1 và binary sang R2 ở bước tiếp theo; chưa nên xem filesystem container là nơi lưu dự án dài hạn.
 
+### CI fallback khi Docker local không hoạt động
+
+Workflow `.github/workflows/deploy-cloudflare.yml` chạy khi push lên `main`: kiểm tra source, build Docker image thật trên GitHub runner, sau đó deploy Worker và Container bằng Wrangler. Tạo hai GitHub Actions repository secrets, không ghi giá trị vào source:
+
+- `CLOUDFLARE_API_TOKEN`: token có quyền Workers Scripts và Containers write.
+- `CLOUDFLARE_ACCOUNT_ID`: Account ID của tài khoản Cloudflare đích.
+
+Có thể chạy lại thủ công từ tab **Actions → Test and deploy Cloudflare Container → Run workflow**. Khi workflow xanh, mở URL `workers.dev` Wrangler in trong log và kiểm tra `https://<worker-url>/api/health` trả `{"status":"ok"}`.
+
+Nếu local deploy báo Docker API/daemon không truy cập được, không cần đổi source: khởi động Docker Desktop/engine rồi chạy lại `npm.cmd run cf:deploy`, hoặc dùng workflow CI phía trên. Nếu Wrangler báo sai tài khoản/quyền, chạy `npx.cmd wrangler whoami` và cập nhật đúng hai GitHub Secrets.
+
 ## Kiểm thử
 
 ```powershell
